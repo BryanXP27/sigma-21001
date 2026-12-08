@@ -1,7 +1,7 @@
 import { PoolClient } from "pg";
 import { pool } from "../../core/db.js";
 import { logAudit } from "../../core/auth.js";
-import { NotFoundError, ValidationError } from "../../core/errors.js";
+import { NotFoundError, ValidationError, ConflictError, AppError } from "../../core/errors.js";
 
 export interface AlertRow {
   id: string;
@@ -213,4 +213,67 @@ export async function generateAlertsForAbsence(
   }
 
   return created;
+}
+
+export interface AlertNotificationResult {
+  status: "simulated";
+  sent: boolean;
+  recipientCount: number;
+  message: string;
+}
+
+/**
+ * Prepara el envío simulado de una alerta: valida el estado, registra la
+ * notificación en la bandeja y deja la alerta en estado "Preparado".
+ */
+export async function prepareAlertNotification(
+  client: PoolClient,
+  alertId: string,
+  byUser: string
+): Promise<AlertNotificationResult> {
+  const alert = await client.query(
+    `SELECT a.id, a.student_id, a.alert_date, a.kind, a.count, a.status,
+            s.given_names, s.family_names
+       FROM alerts a
+       JOIN students s ON s.siagie_code = a.student_id
+      WHERE a.id = $1
+      FOR UPDATE OF a`,
+    [alertId]
+  );
+  if ((alert.rowCount ?? 0) === 0) {
+    throw new NotFoundError("Alerta no encontrada.");
+  }
+  if (alert.rows[0].status === "Resuelta") {
+    throw new ConflictError("No se puede notificar una alerta resuelta.");
+  }
+
+  const recipients = await client.query(
+    `SELECT DISTINCT phone FROM guardians
+      WHERE student_id = $1 AND phone IS NOT NULL AND phone ~ '^9[0-9]{8}$'`,
+    [alert.rows[0].student_id]
+  );
+  if ((recipients.rowCount ?? 0) === 0) {
+    throw new AppError(
+      "El estudiante no tiene un celular válido registrado.",
+      422
+    );
+  }
+
+  for (const recipient of recipients.rows) {
+    await client.query(
+      `INSERT INTO notification_outbox
+         (alert_id, recipient_phone, channel, provider, status, created_by)
+       VALUES ($1, $2, 'sms', 'sandbox', 'simulated', $3)`,
+      [alertId, recipient.phone, byUser]
+    );
+  }
+
+  await updateAlertStatus(client, alertId, "Preparado", byUser);
+
+  return {
+    status: "simulated",
+    sent: false,
+    recipientCount: recipients.rowCount ?? 0,
+    message: "La simulación quedó registrada; no se envió ningún SMS.",
+  };
 }

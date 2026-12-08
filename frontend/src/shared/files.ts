@@ -1,5 +1,4 @@
-import JSZip from "jszip";
-import QRCode from "qrcode";
+import type JSZip from "jszip";
 
 /** Descarga un archivo generado en el navegador. */
 export function download(name: string, content: BlobPart, type: string): void {
@@ -41,8 +40,9 @@ function xmlText(value: unknown): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 }
 
-function baseOffice(path: string, contentType: string): JSZip {
-  const zip = new JSZip();
+async function baseOffice(path: string, contentType: string): Promise<JSZip> {
+  const { default: JSZipClass } = await import("jszip");
+  const zip = new JSZipClass();
   zip.file(
     "[Content_Types].xml",
     `${XML}<Types xmlns="${PKG}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${path}" ContentType="${contentType}"/></Types>`
@@ -56,7 +56,7 @@ function baseOffice(path: string, contentType: string): JSZip {
 
 /** Genera un archivo .xlsx compatible con Excel y LibreOffice. */
 export async function workbook(name: string, rows: unknown[][]): Promise<void> {
-  const zip = baseOffice(
+  const zip = await baseOffice(
     "xl/workbook.xml",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
   );
@@ -108,7 +108,7 @@ export async function word(
   lines: string[],
   rows: unknown[][] | null = null
 ): Promise<void> {
-  const zip = baseOffice(
+  const zip = await baseOffice(
     "word/document.xml",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
   );
@@ -177,7 +177,8 @@ export function qrValue(
     : base;
 }
 
-export function qrDataUrl(value: string): Promise<string> {
+export async function qrDataUrl(value: string): Promise<string> {
+  const { default: QRCode } = await import("qrcode");
   return QRCode.toDataURL(value, {
     margin: 1,
     width: 240,
@@ -230,7 +231,8 @@ export async function rowsFrom(file: File): Promise<string[][]> {
   if (file.name.toLowerCase().endsWith(".csv")) {
     return readCsv(await file.text());
   }
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const { default: JSZipClass } = await import("jszip");
+  const zip = await JSZipClass.loadAsync(await file.arrayBuffer());
   const sheet =
     zip.file("xl/worksheets/sheet1.xml") ??
     zip.file(/^xl\/worksheets\/sheet\d+\.xml$/)[0];

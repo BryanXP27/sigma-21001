@@ -330,3 +330,22 @@ export async function importStudents(
 
   return { imported, errors };
 }
+
+/** Comprueba si el estudiante tiene matrícula activa en una sección y fecha. */
+export async function isStudentEnrolledInSection(
+  client: PoolClient,
+  studentId: string,
+  sectionId: string,
+  date: string
+): Promise<boolean> {
+  const result = await client.query(
+    `SELECT 1
+       FROM enrollments
+      WHERE student_id = $1 AND section_id = $2 AND status = 'active'
+        AND starts_on <= $3::date
+        AND (ends_on IS NULL OR ends_on > $3::date)
+      LIMIT 1`,
+    [studentId, sectionId, date]
+  );
+  return (result.rowCount ?? 0) > 0;
+}

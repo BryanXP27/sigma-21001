@@ -212,3 +212,29 @@ export async function markStaffAttendance(
     out_time: updated.rows[0].out_time,
   };
 }
+
+export interface StaffLogRow {
+  id: string;
+  personnelId: string;
+  logDate: string;
+  inTime: string | null;
+  outTime: string | null;
+  source: string | null;
+}
+
+/** Marcaciones de ingreso/salida del personal para una fecha. */
+export async function listStaffLogs(
+  client: PoolClient,
+  date: string
+): Promise<StaffLogRow[]> {
+  const result = await client.query(
+    `SELECT id, personnel_id AS "personnelId",
+            log_date::text AS "logDate",
+            in_time AS "inTime", out_time AS "outTime", source
+       FROM staff_logs
+      WHERE log_date = $1::date
+      ORDER BY personnel_id`,
+    [date]
+  );
+  return result.rows;
+}

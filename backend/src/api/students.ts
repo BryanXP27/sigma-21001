@@ -7,7 +7,9 @@ import {
   updateStudent,
   deleteStudent,
   importStudents,
+  isStudentEnrolledInSection,
 } from "../modules/students/index.js";
+import { sectionExists } from "../modules/sections/index.js";
 import { pool } from "../db.js";
 import { authMiddleware, resolveSectionForRole } from "../core/auth.js";
 import { AppError } from "../core/errors.js";
@@ -102,15 +104,13 @@ router.get("/:siagieCode", authMiddleware(), async (req: any, res) => {
       student &&
       ["docente", "auxiliar"].includes(req.user?.role)
     ) {
-      const enrollment = await client.query(
-        `SELECT 1
-           FROM enrollments
-          WHERE student_id = $1 AND section_id = '3A' AND status = 'active'
-            AND starts_on <= current_date
-            AND (ends_on IS NULL OR ends_on > current_date)`,
-        [parsed.data]
+      const allowed = await isStudentEnrolledInSection(
+        client,
+        parsed.data,
+        "3A",
+        peruTodayIso()
       );
-      if ((enrollment.rowCount ?? 0) === 0) {
+      if (!allowed) {
         res.status(404).json({ error: "Estudiante no encontrado." });
         return;
       }
@@ -162,11 +162,8 @@ router.put("/:siagieCode", authMiddleware(["direccion", "subdireccion", "pip", "
   try {
     await client.query("BEGIN");
     if (parsedBody.data.section_id) {
-      const section = await client.query(
-        `SELECT 1 FROM sections WHERE id = $1`,
-        [parsedBody.data.section_id]
-      );
-      if ((section.rowCount ?? 0) === 0) {
+      const exists = await sectionExists(client, parsedBody.data.section_id);
+      if (!exists) {
         await client.query("ROLLBACK");
         res.status(400).json({ error: "La sección seleccionada no existe." });
         return;

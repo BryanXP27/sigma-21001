@@ -1,5 +1,4 @@
 import { PoolClient } from "pg";
-import { pool } from "../../core/db.js";
 import { logAudit } from "../../core/auth.js";
 import { NotFoundError, ValidationError } from "../../core/errors.js";
 import { isValidSchoolDate } from "../../core/time.js";
@@ -156,24 +155,19 @@ export async function upsertTerms(
     }
   }
 
-  const client2 = await pool.connect();
-  try {
-    await client2.query("DELETE FROM academic_terms WHERE academic_year_id = $1", [yearId]);
+  await client.query("DELETE FROM academic_terms WHERE academic_year_id = $1", [yearId]);
 
-    for (let i = 0; i < terms.length; i++) {
-      await client2.query(
-        `INSERT INTO academic_terms (id, starts_on, ends_on, academic_year_id)
-         VALUES ($1, $2::date, $3::date, $4)`,
-        [i + 1, terms[i].starts_on, terms[i].ends_on, yearId]
-      );
-    }
-
-    await logAudit(
-      client2,
-      byUser,
-      `Se actualizaron los bimestres del año lectivo ${yearId}`
+  for (let i = 0; i < terms.length; i++) {
+    await client.query(
+      `INSERT INTO academic_terms (id, starts_on, ends_on, academic_year_id)
+       VALUES ($1, $2::date, $3::date, $4)`,
+      [i + 1, terms[i].starts_on, terms[i].ends_on, yearId]
     );
-  } finally {
-    client2.release();
   }
+
+  await logAudit(
+    client,
+    byUser,
+    `Se actualizaron los bimestres del año lectivo ${yearId}`
+  );
 }

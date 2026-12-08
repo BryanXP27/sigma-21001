@@ -41,6 +41,43 @@ export interface AttendanceEvent {
   demoProfile?: string;
 }
 
+/** Estado de la jornada y registros de asistencia de una sección y fecha. */
+export async function getAttendanceSession(
+  client: PoolClient,
+  sectionId: string,
+  date: string
+): Promise<{
+  session: { id: string; status: "open" | "closed" } | null;
+  records: any[];
+}> {
+  const result = await client.query(
+    `SELECT ats.id AS "sessionId", ats.status AS "sessionStatus",
+            sa.id, sa.student_id AS "studentId", sa.status,
+            sa.source, sa.recorded_at AS "recordedAt",
+            sa.client_event_id AS "clientEventId",
+            sa.reason, sa.corrected_by AS "correctedBy",
+            sa.corrected_at AS "correctedAt"
+       FROM attendance_sessions ats
+       LEFT JOIN student_attendance sa ON sa.session_id = ats.id
+      WHERE ats.section_id = $1 AND ats.school_date = $2::date
+      ORDER BY sa.recorded_at NULLS LAST`,
+    [sectionId, date]
+  );
+
+  const first = result.rows[0];
+  const session = first?.sessionId
+    ? {
+        id: first.sessionId as string,
+        status: first.sessionStatus as "open" | "closed",
+      }
+    : null;
+
+  return {
+    session,
+    records: result.rows.filter((row: any) => row.id !== null),
+  };
+}
+
 async function findByClientEventId(
   client: PoolClient,
   eventId: string

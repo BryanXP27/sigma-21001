@@ -4,6 +4,7 @@ import {
   listConfig,
   updateConfig,
   resetConfig,
+  exportDatabase,
 } from "../modules/config/index.js";
 import { pool } from "../db.js";
 import { authMiddleware } from "../core/auth.js";
@@ -25,47 +26,9 @@ router.get("/", authMiddleware(["direccion", "subdireccion"]), async (_req, res)
 });
 
 router.get("/backup", authMiddleware(["direccion", "subdireccion"]), async (_req, res) => {
-  const tables = [
-    "academic_years",
-    "sections",
-    "students",
-    "enrollments",
-    "users",
-    "personnel",
-    "guardians",
-    "attendance_sessions",
-    "student_attendance",
-    "staff_logs",
-    "alerts",
-    "futs",
-    "school_calendar",
-    "academic_terms",
-    "system_config",
-    "audit_log",
-    "report_archives",
-    "closed_sessions",
-    "notification_outbox",
-  ] as const;
   const client = await pool.connect();
   try {
-    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const data: Record<string, unknown[]> = {};
-    for (const table of tables) {
-      const result = await client.query(`SELECT * FROM ${table}`);
-      data[table] = result.rows;
-    }
-    await client.query("COMMIT");
-    res.json({
-      application: "SIGMA 21001",
-      formatVersion: 1,
-      generatedAt: new Date().toISOString(),
-      containsPasswordHashes: true,
-      excludedTransientData: ["auth_challenges"],
-      tables: data,
-    });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
+    res.json(await exportDatabase(client));
   } finally {
     client.release();
   }
@@ -78,10 +41,6 @@ router.post("/", authMiddleware(["direccion", "subdireccion"]), async (req: any,
     return;
   }
   const updates = parsed.data as Record<string, string>;
-  if (!parsed.success) {
-    res.status(400).json({ error: "Datos de configuración inválidos." });
-    return;
-  }
 
   const client = await pool.connect();
   try {

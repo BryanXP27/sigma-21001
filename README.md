@@ -80,4 +80,8 @@ npm run test:e2e
 
 `test:smoke` recorre las lecturas principales de los siete roles. `test:e2e` valida los flujos de escritura: asistencia manual y sincronización, cierre/reapertura de jornada, alertas, FUT, reportes y archivo, calendario, configuración, carnés, OTP familiar en sandbox, marcaciones de personal y CRUD de estudiantes, apoderados y usuarios.
 
-El esquema actual de la base de datos y sus relaciones están documentados en `DIAGRAMA_BASE_DATOS_SIGMA.{mmd,svg,png}`. La migración `backend/migrate-corrections.ts` agregó las columnas `corrected_by` y `corrected_at` necesarias para las correcciones.
+El esquema actual de la base de datos y sus relaciones están documentados en `DIAGRAMA_BASE_DATOS_SIGMA.{mmd,svg,png}`. Las columnas de corrección (`corrected_by`, `corrected_at`) y el resto de ajustes incrementales se aplican desde `backend/src/core/migrations.ts` al iniciar la API.
+
+## Arquitectura
+
+El backend sigue una estructura en 3 capas: `api/` (presentación, sin SQL), `modules/` (reglas de negocio y acceso a datos por dominio) y `core/` + `db/init/` (infraestructura y esquema). El detalle del árbol y las responsabilidades está en [`ESTRUCTURA_PROYECTO.md`](ESTRUCTURA_PROYECTO.md).

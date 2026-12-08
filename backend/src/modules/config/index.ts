@@ -83,3 +83,59 @@ export async function resetConfig(client: PoolClient, byUser: string): Promise<v
     await logAudit(client, byUser, `Se restableció el parámetro "${key}" a "${value}"`);
   }
 }
+
+/** Tablas que componen el respaldo completo de la demostración. */
+const BACKUP_TABLES = [
+  "academic_years",
+  "sections",
+  "students",
+  "enrollments",
+  "users",
+  "personnel",
+  "guardians",
+  "attendance_sessions",
+  "student_attendance",
+  "staff_logs",
+  "alerts",
+  "futs",
+  "school_calendar",
+  "academic_terms",
+  "system_config",
+  "audit_log",
+  "report_archives",
+  "closed_sessions",
+  "notification_outbox",
+] as const;
+
+export interface DatabaseBackup {
+  application: string;
+  formatVersion: number;
+  generatedAt: string;
+  containsPasswordHashes: boolean;
+  excludedTransientData: string[];
+  tables: Record<string, unknown[]>;
+}
+
+/** Exporta una copia consistente de las tablas del sistema. */
+export async function exportDatabase(client: PoolClient): Promise<DatabaseBackup> {
+  await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+  try {
+    const tables: Record<string, unknown[]> = {};
+    for (const table of BACKUP_TABLES) {
+      const result = await client.query(`SELECT * FROM ${table}`);
+      tables[table] = result.rows;
+    }
+    await client.query("COMMIT");
+    return {
+      application: "SIGMA 21001",
+      formatVersion: 1,
+      generatedAt: new Date().toISOString(),
+      containsPasswordHashes: true,
+      excludedTransientData: ["auth_challenges"],
+      tables,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+}

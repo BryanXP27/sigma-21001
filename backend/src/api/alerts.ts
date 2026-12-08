@@ -6,6 +6,7 @@ import {
   createAlert,
   updateAlertStatus,
   deleteAlert,
+  prepareAlertNotification,
 } from "../modules/alerts/index.js";
 import { pool } from "../db.js";
 import { authMiddleware, isStudentInSectionOnDate } from "../core/auth.js";
@@ -88,56 +89,13 @@ router.post("/:id/notify", authMiddleware(["direccion", "subdireccion", "pip", "
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const alert = await client.query(
-      `SELECT a.id, a.student_id, a.alert_date, a.kind, a.count, a.status,
-              s.given_names, s.family_names
-         FROM alerts a
-         JOIN students s ON s.siagie_code = a.student_id
-        WHERE a.id = $1
-        FOR UPDATE OF a`,
-      [parsed.data]
-    );
-    if ((alert.rowCount ?? 0) === 0) {
-      await client.query("ROLLBACK");
-      res.status(404).json({ error: "Alerta no encontrada." });
-      return;
-    }
-    if (alert.rows[0].status === "Resuelta") {
-      await client.query("ROLLBACK");
-      res.status(409).json({ error: "No se puede notificar una alerta resuelta." });
-      return;
-    }
-    const recipients = await client.query(
-      `SELECT DISTINCT phone FROM guardians
-        WHERE student_id = $1 AND phone IS NOT NULL AND phone ~ '^9[0-9]{8}$'`,
-      [alert.rows[0].student_id]
-    );
-    if ((recipients.rowCount ?? 0) === 0) {
-      await client.query("ROLLBACK");
-      res.status(422).json({ error: "El estudiante no tiene un celular válido registrado." });
-      return;
-    }
-    for (const recipient of recipients.rows) {
-      await client.query(
-        `INSERT INTO notification_outbox
-           (alert_id, recipient_phone, channel, provider, status, created_by)
-         VALUES ($1, $2, 'sms', 'sandbox', 'simulated', $3)`,
-        [parsed.data, recipient.phone, req.user.username]
-      );
-    }
-    await updateAlertStatus(
+    const result = await prepareAlertNotification(
       client,
       parsed.data,
-      "Preparado",
       req.user.username
     );
     await client.query("COMMIT");
-    res.json({
-      status: "simulated",
-      sent: false,
-      recipientCount: recipients.rowCount,
-      message: "La simulación quedó registrada; no se envió ningún SMS.",
-    });
+    res.json(result);
   } catch (error) {
     await client.query("ROLLBACK");
     if (error instanceof AppError) {
