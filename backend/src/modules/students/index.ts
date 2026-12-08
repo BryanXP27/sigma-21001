@@ -82,10 +82,15 @@ export async function getStudent(
             enrollment.starts_on AS enrollment_starts_on
        FROM students s
        LEFT JOIN LATERAL (
-         SELECT e.section_id, e.starts_on
+         SELECT e.section_id, e.starts_on, e.ends_on, e.status
            FROM enrollments e
-          WHERE e.student_id = s.siagie_code AND e.status = 'active'
-          ORDER BY e.starts_on DESC
+          WHERE e.student_id = s.siagie_code
+          ORDER BY
+            CASE WHEN e.status = 'active'
+                       AND e.starts_on <= current_date
+                       AND (e.ends_on IS NULL OR e.ends_on > current_date)
+                 THEN 0 ELSE 1 END,
+            e.starts_on DESC
           LIMIT 1
        ) enrollment ON true
       WHERE s.siagie_code = $1`,
@@ -255,9 +260,15 @@ export async function deleteStudent(
     throw new NotFoundError("Estudiante no encontrado.");
   }
 
-  await client.query(`DELETE FROM students WHERE siagie_code = $1`, [
-    siagieCode,
-  ]);
+  // Elimina primero los registros dependientes para respetar las claves foráneas.
+  await client.query(`DELETE FROM auth_challenges WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM notification_outbox WHERE alert_id IN (SELECT id FROM alerts WHERE student_id = $1)`, [siagieCode]);
+  await client.query(`DELETE FROM alerts WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM futs WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM student_attendance WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM guardians WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM enrollments WHERE student_id = $1`, [siagieCode]);
+  await client.query(`DELETE FROM students WHERE siagie_code = $1`, [siagieCode]);
 
   await logAudit(
     client,

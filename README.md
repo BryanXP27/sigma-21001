@@ -6,24 +6,24 @@ Aplicación funcional de asistencia escolar. El diseño de la interfaz React est
 
 - Node.js 20 o posterior
 - npm
-- Docker Desktop con el motor de contenedores iniciado
+- PostgreSQL (Neon gestionado para desarrollo o Docker Desktop con el motor iniciado)
 
 ## Inicio local
 
-1. Copia `backend/.env.example` como `backend/.env` si deseas personalizar la conexión.
-2. Inicia PostgreSQL y carga el esquema y datos ficticios:
-
-   ```powershell
-   docker compose up -d db
-   ```
-
-   PostgreSQL se publica en el puerto `5433` para evitar conflictos con instalaciones locales. Si necesitas otro puerto, establece `POSTGRES_HOST_PORT` antes de iniciar Compose y actualiza el puerto de `DATABASE_URL` en `backend/.env`.
-
-3. Instala dependencias desde la raíz:
+1. Copia `backend/.env.example` como `backend/.env` y completa `DATABASE_URL` con la cadena de conexión de la base dedicada `sigma21001` (Neon). Mantén `SMS_PROVIDER=sandbox` para desarrollo.
+2. Instala dependencias desde la raíz:
 
    ```powershell
    npm install
    ```
+
+3. Crea el esquema y carga los datos ficticios (solo si la base está vacía):
+
+   ```powershell
+   npm run db:setup
+   ```
+
+   El script es seguro de repetir: si detecta las tablas, no vuelve a aplicar el esquema ni el seed.
 
 4. En una terminal, inicia la API:
 
@@ -37,13 +37,13 @@ Aplicación funcional de asistencia escolar. El diseño de la interfaz React est
    npm run dev:web
    ```
 
-6. Abre <http://localhost:5173>.
+6. Abre <http://127.0.0.1:5173> e ingresa con cualquiera de los usuarios demo y la contraseña `Sigma2026`.
 
-La API estará disponible en <http://127.0.0.1:3002/api/health>. El puerto `3002` evita el conflicto con Grafana en `3001`. Para detener PostgreSQL:
+La API estará disponible en <http://127.0.0.1:3002/api/health>. El puerto `3002` evita el conflicto con Grafana en `3001`.
 
-```powershell
-docker compose down
-```
+### Alternativa con PostgreSQL en Docker
+
+Si prefieres una base local en lugar de Neon, `docker compose up -d db` publica PostgreSQL en el puerto `5433`. Ajusta entonces `DATABASE_URL` en `backend/.env` y ejecuta `npm run db:setup`.
 
 ## Alcance actual
 
@@ -71,6 +71,13 @@ npx tsc --noEmit
 npm run build
 ```
 
-Con la API y PostgreSQL iniciados, también están disponibles los scripts de verificación end-to-end en la carpeta temporal de OpenCode (`smoke.ps1` y `advanced.ps1`). `advanced.ps1` valida reapertura, correcciones, permisos, marcación QR, importación y la identidad devuelta por `/me`.
+Con la API iniciada también puedes ejecutar las pruebas de integración:
+
+```powershell
+npm run test:smoke
+npm run test:e2e
+```
+
+`test:smoke` recorre las lecturas principales de los siete roles. `test:e2e` valida los flujos de escritura: asistencia manual y sincronización, cierre/reapertura de jornada, alertas, FUT, reportes y archivo, calendario, configuración, carnés, OTP familiar en sandbox, marcaciones de personal y CRUD de estudiantes, apoderados y usuarios.
 
 El esquema actual de la base de datos y sus relaciones están documentados en `DIAGRAMA_BASE_DATOS_SIGMA.{mmd,svg,png}`. La migración `backend/migrate-corrections.ts` agregó las columnas `corrected_by` y `corrected_at` necesarias para las correcciones.

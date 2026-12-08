@@ -8,6 +8,17 @@ interface SettingsProps {
   user: AuthUser;
 }
 
+const CONFIG_LABELS: Record<string, string> = {
+  window: "Ventana de alertas",
+  days: "Días lectivos para ventana móvil",
+  threshold: "Faltas para alerta",
+  cutAM: "Corte de mañana",
+  cutPM: "Corte de tarde",
+  futDays: "Plazo del FUT en días lectivos",
+};
+
+const CONFIG_ORDER = ["window", "days", "threshold", "cutAM", "cutPM", "futDays"];
+
 export function Settings({ user }: SettingsProps) {
   const [config, setConfig] = useState<{ key: string; value: string }[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -200,7 +211,9 @@ export function Settings({ user }: SettingsProps) {
             >
               <div className="card pad">
                 <div className="form-grid">
-                  {config.map((c) => {
+                  {CONFIG_ORDER.map((configKey) => config.find((item) => item.key === configKey))
+                    .filter((c): c is { key: string; value: string } => Boolean(c))
+                    .map((c) => {
                     const key = c.key.toLowerCase();
                     const isTime = key.includes("cut");
                     const isNumber = ["days", "threshold", "fut", "max"].some((part) => key.includes(part));
@@ -210,7 +223,7 @@ export function Settings({ user }: SettingsProps) {
                     const onChange = (next: string) => handleChange(c.key, next);
                     return (
                       <div className="form-field" key={c.key}>
-                        <label htmlFor={fieldId}>{c.key}</label>
+                        <label htmlFor={fieldId}>{CONFIG_LABELS[c.key] ?? c.key}</label>
                         {isWindow ? (
                           <select
                             id={fieldId}
