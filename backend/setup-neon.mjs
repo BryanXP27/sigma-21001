@@ -6,21 +6,25 @@ import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reset = process.argv.includes('--reset');
 
-// Lee DATABASE_URL desde backend/.env para no duplicar credenciales
-const envPath = path.join(here, '.env');
-if (!fs.existsSync(envPath)) {
-  console.error('❌ No existe backend/.env');
-  process.exit(1);
+// Prioriza DATABASE_URL del entorno (Cloud Shell / CI). Si no existe, lee
+// backend/.env para el flujo local sin duplicar credenciales.
+let DATABASE_URL = process.env.DATABASE_URL?.trim() ?? '';
+if (!DATABASE_URL) {
+  const envPath = path.join(here, '.env');
+  if (!fs.existsSync(envPath)) {
+    console.error('❌ No existe backend/.env ni la variable DATABASE_URL en el entorno.');
+    process.exit(1);
+  }
+
+  const env = fs.readFileSync(envPath, 'utf8');
+  const match = env.match(/^DATABASE_URL=(.+)$/m);
+  if (!match) {
+    console.error('❌ Falta DATABASE_URL en backend/.env');
+    process.exit(1);
+  }
+  DATABASE_URL = match[1].trim();
 }
 
-const env = fs.readFileSync(envPath, 'utf8');
-const match = env.match(/^DATABASE_URL=(.+)$/m);
-if (!match) {
-  console.error('❌ Falta DATABASE_URL en backend/.env');
-  process.exit(1);
-}
-
-const DATABASE_URL = match[1].trim();
 const pool = new Pool({ connectionString: DATABASE_URL });
 
 async function runSqlFile(filePath) {
@@ -42,7 +46,8 @@ async function main() {
       console.log('🧹 Reiniciando el esquema public y todos sus datos...');
       await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
       await pool.query('CREATE SCHEMA public');
-      await pool.query('GRANT ALL ON SCHEMA public TO neondb_owner');
+      const owner = String(info.rows[0].current_user).replaceAll('"', '""');
+      await pool.query(`GRANT ALL ON SCHEMA public TO "${owner}"`);
     }
 
     const existing = await pool.query("SELECT to_regclass('public.users') AS users_table");

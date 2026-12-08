@@ -82,6 +82,19 @@ npm run test:e2e
 
 El esquema actual de la base de datos y sus relaciones están documentados en `DIAGRAMA_BASE_DATOS_SIGMA.{mmd,svg,png}`. Las columnas de corrección (`corrected_by`, `corrected_at`) y el resto de ajustes incrementales se aplican desde `backend/src/core/migrations.ts` al iniciar la API.
 
+## Despliegue en Google Cloud
+
+La aplicación está preparada para ejecutarse como **un único servicio de Cloud Run**: el mismo proceso sirve la API en `/api/*` y el frontend compilado en el resto de rutas. La guía completa, los secretos y los comandos están en [`deploy/README.md`](deploy/README.md).
+
+```powershell
+# Desde la raíz, con gcloud autenticado:
+./deploy/cloud-run.ps1 -ProjectId "TU_PROYECTO" -Mode demo
+```
+
+En modo `demo` se usan datos ficticios, SMS simulado y OTP visible; es el modo recomendado para la primera validación. Para producción real usa `-Mode production`, que exige Twilio y desactiva el modo demo. Los secretos (`DATABASE_URL`, `JWT_SECRET`, `OTP_SECRET` y credenciales de Twilio) viven en Secret Manager y nunca se escriben en el repositorio.
+
+La imagen se construye con el `Dockerfile` de la raíz (backend TypeScript + frontend Vite) y no incluye `.env`, diagramas ni el prototipo HTML.
+
 ## Arquitectura
 
 El backend sigue una estructura en 3 capas: `api/` (presentación, sin SQL), `modules/` (reglas de negocio y acceso a datos por dominio) y `core/` + `db/init/` (infraestructura y esquema). El detalle del árbol y las responsabilidades está en [`ESTRUCTURA_PROYECTO.md`](ESTRUCTURA_PROYECTO.md).

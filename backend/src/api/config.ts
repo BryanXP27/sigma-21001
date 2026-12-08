@@ -7,7 +7,7 @@ import {
   exportDatabase,
 } from "../modules/config/index.js";
 import { pool } from "../db.js";
-import { authMiddleware } from "../core/auth.js";
+import { authMiddleware, isDemoMode } from "../core/auth.js";
 import { AppError } from "../core/errors.js";
 import { restoreDemoSeed } from "../modules/config/demo.js";
 
@@ -80,7 +80,7 @@ router.post("/reset", authMiddleware(["direccion"]), async (req: any, res) => {
 });
 
 router.post("/reset-demo", authMiddleware(["direccion"]), async (req: any, res) => {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" && !isDemoMode()) {
     res.status(403).json({ error: "Restablecer datos de demostración está deshabilitado en producción." });
     return;
   }

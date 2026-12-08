@@ -68,8 +68,9 @@ sigma-21001/
 │   ├── setup-neon.mjs               # Aplica esquema/seed (idempotente y con --reset)
 │   ├── smoke-test.mjs               # Lecturas principales por rol
 │   ├── e2e-test.mjs                 # Flujos de escritura de los 15 módulos
+│   ├── tsconfig.build.json          # Compilación de producción sin pruebas
+│   ├── vitest.config.ts             # Pruebas unitarias (excluye dist)
 │   ├── .env.example
-│   ├── Dockerfile
 │   └── package.json
 ├── frontend/
 │   ├── src/
@@ -100,6 +101,13 @@ sigma-21001/
 │   ├── vite.config.ts
 │   └── package.json
 ├── docker-compose.yml               # PostgreSQL local alternativo (puerto 5433)
+├── Dockerfile                       # Imagen de Cloud Run (API + frontend)
+├── .dockerignore
+├── .gcloudignore
+├── deploy/
+│   ├── README.md                    # Guía de Cloud Run, secretos y verificación
+│   ├── cloud-run.ps1                # Despliegue en Windows PowerShell
+│   └── cloud-run.sh                 # Despliegue en Cloud Shell / Linux / macOS
 ├── package.json                     # Workspaces y scripts raíz
 ├── README.md
 ├── ESTRUCTURA_PROYECTO.md
@@ -107,12 +115,21 @@ sigma-21001/
 └── SIGMA_21001_Prototipo.html       # Prototipo aprobado (referencia visual)
 ```
 
+## Despliegue
+
+En Google Cloud Run se usa un solo servicio: `backend/src/server.ts` expone `/api/*` y, cuando `NODE_ENV=production`, sirve `frontend/dist` con fallback de SPA. La imagen se construye desde el `Dockerfile` raíz. Los secretos se inyectan desde Secret Manager y el detalle operativo está en [`deploy/README.md`](deploy/README.md).
+
+| Modo | `DEMO_MODE` | `SMS_PROVIDER` | Uso |
+|------|-------------|----------------|-----|
+| Demostración | `true` | `sandbox` | Datos ficticios, OTP visible, sin SMS real |
+| Producción | `false` | `twilio` | Datos reales, OTP por SMS |
+
 ## Responsabilidades
 
 - **Frontend:** presenta la interfaz y recopila acciones. `features/` agrupa cada pantalla; `shared/` concentra componentes y utilidades reutilizables. Incluye autenticación real, menú por rol y almacenamiento offline en IndexedDB. `jszip` y `qrcode` se cargan bajo demanda para no inflar el paquete inicial.
-- **Backend:** valida datos, aplica permisos y expone la API. Las rutas de `api/` delegan en `modules/`; ningún controlador ejecuta SQL.
-- **Base de datos:** PostgreSQL dedicado (`sigma21001`). El esquema y el seed están en `backend/db/init/`.
-- **Autenticación:** JWT con bcrypt y verificación de `token_version`; roles `direccion`, `subdireccion`, `pip`, `oficina`, `docente`, `auxiliar` y `apoderado`.
+- **Backend:** valida datos, aplica permisos y expone la API. Las rutas de `api/` delegan en `modules/`; ningún controlador ejecuta SQL. En producción también sirve el frontend compilado y las cabeceras de seguridad.
+- **Base de datos:** PostgreSQL dedicado (`sigma21001`). El esquema y el seed están en `backend/db/init/`; en Cloud Run se usa SSL y un pool acotado por instancia.
+- **Autenticación:** JWT con bcrypt y verificación de `token_version`; roles `direccion`, `subdireccion`, `pip`, `oficina`, `docente`, `auxiliar` y `apoderado`. Los OTP se firman con `OTP_SECRET` y los SMS reales salen por Twilio.
 
 ## Flujo de una petición
 

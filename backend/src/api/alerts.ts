@@ -9,7 +9,7 @@ import {
   prepareAlertNotification,
 } from "../modules/alerts/index.js";
 import { pool } from "../db.js";
-import { authMiddleware, isStudentInSectionOnDate } from "../core/auth.js";
+import { authMiddleware, isDemoMode, isStudentInSectionOnDate } from "../core/auth.js";
 import { AppError } from "../core/errors.js";
 import { isValidSchoolDate } from "../core/time.js";
 
@@ -81,7 +81,10 @@ router.post("/:id/notify", authMiddleware(["direccion", "subdireccion", "pip", "
     res.status(400).json({ error: "ID de alerta inválido." });
     return;
   }
-  if (process.env.NODE_ENV === "production" || (process.env.SMS_PROVIDER ?? "sandbox") !== "sandbox") {
+  if (
+    (process.env.NODE_ENV === "production" && !isDemoMode()) ||
+    (process.env.SMS_PROVIDER ?? "sandbox") !== "sandbox"
+  ) {
     res.status(503).json({ error: "No hay un proveedor de mensajería configurado para enviar alertas." });
     return;
   }

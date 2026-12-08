@@ -1,0 +1,23 @@
+# Archivos que Cloud Build no necesita enviar. Mantiene el contexto pequeño y
+# evita cargar secretos locales o artefactos de desarrollo.
+.gcloudignore
+.git
+.gitignore
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.log
+.env
+**/.env
+**/.env.*
+!**/.env.example
+*.tsbuildinfo
+frontend/tsconfig.tsbuildinfo
+SIGMA_21001_Prototipo.html
+DIAGRAMA_BASE_DATOS_SIGMA.mmd
+DIAGRAMA_BASE_DATOS_SIGMA.png
+DIAGRAMA_BASE_DATOS_SIGMA.svg
+README.md
+ESTRUCTURA_PROYECTO.md
+deploy/

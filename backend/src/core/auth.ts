@@ -25,18 +25,67 @@ export const STAFF_ROLES = [
   "auxiliar",
 ] as const;
 
+/**
+ * El modo demo permite usar SMS en sandbox y mostrar códigos de prueba incluso
+ * con NODE_ENV=production. Solo debe activarse en entornos con datos ficticios.
+ */
+export function isDemoMode(): boolean {
+  return process.env.DEMO_MODE === "true";
+}
+
 export function validateAuthConfiguration(): void {
-  if (process.env.NODE_ENV === "production" && JWT_SECRET.length < 32) {
+  const isProduction = process.env.NODE_ENV === "production";
+  const provider = (process.env.SMS_PROVIDER ?? "sandbox").trim().toLowerCase();
+  const demoMode = isDemoMode();
+
+  if (!["sandbox", "twilio"].includes(provider)) {
+    throw new Error(
+      `SMS_PROVIDER '${provider}' no es válido. Usa 'sandbox' o 'twilio'.`
+    );
+  }
+
+  if (isProduction && !process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL debe configurarse en producción.");
+  }
+
+  if (isProduction && JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET debe configurarse con al menos 32 caracteres en producción.");
   }
-  if (process.env.NODE_ENV !== "production" && !process.env.JWT_SECRET) {
+
+  if (
+    isProduction &&
+    (!process.env.OTP_SECRET || process.env.OTP_SECRET.trim().length < 32)
+  ) {
+    throw new Error("OTP_SECRET debe configurarse con al menos 32 caracteres en producción.");
+  }
+
+  if (!isProduction && !process.env.JWT_SECRET) {
     console.warn("JWT_SECRET no está configurado; se usa una clave solo para desarrollo.");
   }
-  if (
-    process.env.NODE_ENV === "production" &&
-    (process.env.SMS_PROVIDER ?? "sandbox") === "sandbox"
-  ) {
-    throw new Error("SMS_PROVIDER no puede ser sandbox en producción.");
+
+  if (isProduction && demoMode) {
+    console.warn(
+      "DEMO_MODE está activo: los códigos OTP se muestran y los SMS no se envían. No uses datos reales."
+    );
+  }
+
+  if (isProduction && provider === "sandbox" && !demoMode) {
+    throw new Error(
+      "SMS_PROVIDER no puede ser sandbox en producción. Configura Twilio o activa DEMO_MODE=true para un entorno de demostración."
+    );
+  }
+
+  if (provider === "twilio") {
+    const required = [
+      "TWILIO_ACCOUNT_SID",
+      "TWILIO_AUTH_TOKEN",
+      "TWILIO_FROM_NUMBER",
+    ].filter((key) => !process.env[key]?.trim());
+    if (required.length > 0) {
+      throw new Error(
+        `Faltan credenciales de Twilio en el entorno: ${required.join(", ")}.`
+      );
+    }
   }
 }
 

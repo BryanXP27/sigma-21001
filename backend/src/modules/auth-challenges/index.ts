@@ -1,12 +1,10 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { createRequire } from "node:module";
 import type { PoolClient } from "pg";
-
-const require = createRequire(import.meta.url);
 import { pool } from "../../core/db.js";
 import {
   generateToken,
   hashPassword,
+  isDemoMode,
   logAudit,
   type AuthenticatedUser,
 } from "../../core/auth.js";
@@ -26,12 +24,14 @@ function isSandbox(): boolean {
 }
 
 function previewCode(code: string): string | undefined {
-  return isSandbox() && process.env.NODE_ENV !== "production" ? code : undefined;
+  return isSandbox() && (process.env.NODE_ENV !== "production" || isDemoMode())
+    ? code
+    : undefined;
 }
 
 function ensureSmsAvailable(): void {
   const provider = process.env.SMS_PROVIDER ?? "sandbox";
-  if (process.env.NODE_ENV === "production" && provider === "sandbox") {
+  if (process.env.NODE_ENV === "production" && provider === "sandbox" && !isDemoMode()) {
     throw new AppError("El envío SMS de pruebas está deshabilitado en producción.", 503);
   }
 }
@@ -39,26 +39,13 @@ function ensureSmsAvailable(): void {
 async function sendSms(to: string, body: string): Promise<void> {
   const provider = process.env.SMS_PROVIDER ?? "sandbox";
   if (provider === "sandbox") {
-    if (process.env.NODE_ENV !== "production") {
+    if (process.env.NODE_ENV !== "production" || isDemoMode()) {
       // No se envía SMS real en sandbox. Solo registro operativo sin exponer el código.
       console.log("[sigma:sms:sandbox] envío simulado a:", to.replace(/\d(?=\d{4})/g, "*"));
     }
     return;
   }
   if (provider === "twilio") {
-    let Twilio: any = null;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      Twilio = require("twilio");
-    } catch {
-      // El paquete no está instalado.
-    }
-    if (!Twilio) {
-      throw new AppError(
-        "El paquete 'twilio' no está instalado. Ejecuta: npm install twilio",
-        503
-      );
-    }
     const accountSid = process.env.TWILIO_ACCOUNT_SID;
     const authToken = process.env.TWILIO_AUTH_TOKEN;
     const from = process.env.TWILIO_FROM_NUMBER;
@@ -68,8 +55,36 @@ async function sendSms(to: string, body: string): Promise<void> {
         503
       );
     }
-    const client = Twilio(accountSid, authToken);
-    await client.messages.create({ body, from, to });
+
+    // Los teléfonos se guardan como 9 dígitos (Perú). Twilio exige E.164.
+    const destination = to.startsWith("+")
+      ? to
+      : `+51${to.replace(/\D/g, "")}`;
+    const bodyParams = new URLSearchParams({
+      To: destination,
+      From: from,
+      Body: body,
+    });
+    const response = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: bodyParams,
+      }
+    );
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(
+        `Twilio rechazó el envío (${response.status}):`,
+        detail.slice(0, 500)
+      );
+      throw new AppError("No se pudo enviar el SMS. Intenta nuevamente más tarde.", 503);
+    }
     return;
   }
   throw new AppError(`El proveedor SMS '${provider}' no está soportado.`, 503);

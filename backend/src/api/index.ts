@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { pingDatabase } from "../core/db.js";
 import authRoutes from "./auth.js";
 import sectionsRoutes from "./sections.js";
 import studentsRoutes from "./students.js";
@@ -34,7 +35,19 @@ router.use("/config", configRoutes);
 router.use("/family", familyRoutes);
 
 router.get("/health", async (_req, res) => {
-  res.json({ status: "ok", service: "SIGMA 21001 API" });
+  res.json({
+    status: "ok",
+    service: "SIGMA 21001 API",
+    environment: process.env.NODE_ENV ?? "development",
+  });
+});
+
+router.get("/health/db", async (_req, res) => {
+  const databaseUp = await pingDatabase();
+  res.status(databaseUp ? 200 : 503).json({
+    status: databaseUp ? "ok" : "degraded",
+    database: databaseUp ? "up" : "down",
+  });
 });
 
 export default router;
