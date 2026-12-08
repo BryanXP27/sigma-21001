@@ -9,6 +9,7 @@
     "dev:api": "npm run dev --workspace backend",
     "dev:web": "npm run dev --workspace frontend",
     "db:setup": "node backend/setup-neon.mjs",
+    "db:reset": "node backend/setup-neon.mjs --reset",
     "test:smoke": "node backend/smoke-test.mjs",
     "test:e2e": "node backend/e2e-test.mjs",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",

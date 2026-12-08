@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const reset = process.argv.includes('--reset');
 
 // Lee DATABASE_URL desde backend/.env para no duplicar credenciales
 const envPath = path.join(here, '.env');
@@ -36,6 +37,13 @@ async function main() {
       "SELECT current_user, current_database(), pg_get_userbyid(nspowner) AS schema_owner FROM pg_namespace WHERE nspname = 'public'"
     );
     console.log('✅ Conexión a Neon exitosa:', info.rows[0]);
+
+    if (reset) {
+      console.log('🧹 Reiniciando el esquema public y todos sus datos...');
+      await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
+      await pool.query('CREATE SCHEMA public');
+      await pool.query('GRANT ALL ON SCHEMA public TO neondb_owner');
+    }
 
     const existing = await pool.query("SELECT to_regclass('public.users') AS users_table");
     if (existing.rows[0].users_table) {

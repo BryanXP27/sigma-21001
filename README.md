@@ -23,7 +23,7 @@ Aplicación funcional de asistencia escolar. El diseño de la interfaz React est
    npm run db:setup
    ```
 
-   El script es seguro de repetir: si detecta las tablas, no vuelve a aplicar el esquema ni el seed.
+   El script es seguro de repetir: si detecta las tablas, no vuelve a aplicar el esquema ni el seed. Para volver a un estado limpio en desarrollo puedes usar `npm run db:reset`, que **borra todos los datos** de la base configurada y vuelve a cargar el seed.
 
 4. En una terminal, inicia la API:
 
