@@ -17,7 +17,7 @@ RUN npm run build
 FROM node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
-ENV PORT=8080
+# ENV PORT=8080 eliminado: Cloud Run asigna el puerto automáticamente
 
 COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/package.json
