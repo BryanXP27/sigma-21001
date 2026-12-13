@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HTML5Qrcode } from "@minuware/html5-qrcode";
+import HTML5Qrcode from "html5-qrcode";
 import {
   api,
   ApiError,
@@ -782,7 +782,7 @@ export default function App() {
           qrbox: 250,
           aspectRatio: 1,
         },
-        (decodedText) => {
+        (decodedText: string) => {
           setFamilyCameraActive(true);
           setFamilyCameraError("");
           setFamilyQrInput(decodedText);
@@ -791,7 +791,7 @@ export default function App() {
             stopFamilyCamera();
           });
         },
-        (errorMessage) => {
+        (_errorMessage: string) => {
           // Ignorar errores de escaneo individual
         }
       );
@@ -871,7 +871,7 @@ export default function App() {
           qrbox: 250,
           aspectRatio: 1,
         },
-        (decodedText) => {
+        (decodedText: string) => {
           setCameraActive(true);
           setCameraError("");
           acceptQr(decodedText);
@@ -880,7 +880,7 @@ export default function App() {
             stopCamera();
           });
         },
-        (errorMessage) => {
+        (_errorMessage: string) => {
           // Ignorar errores de escaneo individual
         }
       );
