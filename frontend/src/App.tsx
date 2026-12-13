@@ -771,8 +771,21 @@ export default function App() {
       readerElement.id = elementId;
       container.appendChild(readerElement);
 
-      const HTML5QrcodeModule = await import("html5-qrcode");
-      const HTML5Qrcode: any = HTML5QrcodeModule.default || HTML5QrcodeModule;
+      let HTML5Qrcode: any;
+      try {
+        const module = await import("html5-qrcode");
+        HTML5Qrcode = module.default || module;
+      } catch (importErr) {
+        console.error("Error cargando html5-qrcode:", importErr);
+        setFamilyCameraError("Error cargando librería de escaneo QR.");
+        return;
+      }
+
+      if (!HTML5Qrcode || typeof HTML5Qrcode !== "function") {
+        setFamilyCameraError("Librería de escaneo QR no disponible.");
+        return;
+      }
+
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
@@ -860,10 +873,26 @@ export default function App() {
       container.innerHTML = "";
       const readerElement = document.createElement("div");
       readerElement.id = elementId;
+      readerElement.style.width = "100%";
+      readerElement.style.height = "100%";
       container.appendChild(readerElement);
 
-      const HTML5QrcodeModule = await import("html5-qrcode");
-      const HTML5Qrcode: any = HTML5QrcodeModule.default || HTML5QrcodeModule;
+      // Cargar librería html5-qrcode dinámicamente
+      let HTML5Qrcode: any;
+      try {
+        const module = await import("html5-qrcode");
+        HTML5Qrcode = module.default || module;
+      } catch (importErr) {
+        console.error("Error cargando html5-qrcode:", importErr);
+        setCameraError("Error cargando librería de escaneo QR.");
+        return;
+      }
+
+      if (!HTML5Qrcode || typeof HTML5Qrcode !== "function") {
+        setCameraError("Librería de escaneo QR no disponible.");
+        return;
+      }
+
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
@@ -891,9 +920,12 @@ export default function App() {
       cameraStream.current = null;
       setCameraActive(true);
       setCameraError("");
-    } catch (err) {
+    } catch (err: any) {
+      console.error("Error iniciando cámara:", err);
       stopCamera();
-      setCameraError("No se pudo abrir la cámara. Usa el código o la lista.");
+      setCameraError(
+        err.message || "No se pudo abrir la cámara. Usa el código o la lista."
+      );
     }
   }
 
