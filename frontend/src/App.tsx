@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import HTML5Qrcode from "html5-qrcode";
+import HTML5QrcodeModule from "html5-qrcode";
+const HTML5Qrcode: any = HTML5QrcodeModule.default || HTML5QrcodeModule;
 import {
   api,
   ApiError,
@@ -243,7 +244,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const cameraStream = useRef<MediaStream | null>(null);
   const cameraFrame = useRef<number | null>(null);
-  const html5QrcodeInstance = useRef<HTML5Qrcode | null>(null);
+  const html5QrcodeInstance = useRef<any>(null);
 
   const section = sections.find((item) => item.id === sectionId);
   const visibleStudents = useMemo(
