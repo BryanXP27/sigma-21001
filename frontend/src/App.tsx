@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import HTML5QrcodeModule from "html5-qrcode";
-const HTML5Qrcode: any = HTML5QrcodeModule as any;
 import {
   api,
   ApiError,
@@ -773,6 +771,8 @@ export default function App() {
       readerElement.id = elementId;
       container.appendChild(readerElement);
 
+      const HTML5QrcodeModule = await import("html5-qrcode");
+      const HTML5Qrcode: any = HTML5QrcodeModule.default || HTML5QrcodeModule;
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
@@ -862,6 +862,8 @@ export default function App() {
       readerElement.id = elementId;
       container.appendChild(readerElement);
 
+      const HTML5QrcodeModule = await import("html5-qrcode");
+      const HTML5Qrcode: any = HTML5QrcodeModule.default || HTML5QrcodeModule;
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
