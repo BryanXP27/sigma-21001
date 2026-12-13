@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HTML5QrcodeModule from "html5-qrcode";
+const HTML5Qrcode: any = HTML5QrcodeModule as any;
 import {
   api,
   ApiError,
