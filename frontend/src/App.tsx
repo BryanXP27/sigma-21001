@@ -742,10 +742,9 @@ export default function App() {
       stopFamilyCamera();
       return;
     }
-    const BarcodeDetectorClass = (window as any).BarcodeDetector;
-    if (!BarcodeDetectorClass || !navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setFamilyCameraError(
-        "Este navegador no ofrece lectura QR con cámara. Usa el código o la lista."
+        "Este navegador no ofrece acceso a la cámara. Usa el código o la lista."
       );
       return;
     }
@@ -766,18 +765,21 @@ export default function App() {
       }
       video.srcObject = stream;
       await video.play();
-      const detector = new BarcodeDetectorClass({ formats: ["qr_code"] });
+      const BarcodeDetectorClass = (window as any).BarcodeDetector;
+      const detector = BarcodeDetectorClass ? new BarcodeDetectorClass({ formats: ["qr_code"] }) : null;
       const scan = async () => {
         if (!cameraStream.current || !video.isConnected) {
           stopFamilyCamera();
           return;
         }
         try {
-          const hits = await detector.detect(video);
-          if (hits[0]?.rawValue) {
-            setFamilyQrInput(String(hits[0].rawValue));
-            stopFamilyCamera();
-            return;
+          if (detector) {
+            const hits = await detector.detect(video);
+            if (hits[0]?.rawValue) {
+              setFamilyQrInput(String(hits[0].rawValue));
+              stopFamilyCamera();
+              return;
+            }
           }
         } catch {
           // Un cuadro ilegible no interrumpe la lectura.
@@ -829,10 +831,9 @@ export default function App() {
       stopCamera();
       return;
     }
-    const BarcodeDetectorClass = (window as any).BarcodeDetector;
-    if (!BarcodeDetectorClass || !navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        "Este navegador no ofrece lectura QR con cámara. Usa el código o la lista."
+        "Este navegador no ofrece acceso a la cámara. Usa el código o la lista."
       );
       return;
     }
@@ -851,18 +852,21 @@ export default function App() {
       }
       video.srcObject = stream;
       await video.play();
-      const detector = new BarcodeDetectorClass({ formats: ["qr_code"] });
+      const BarcodeDetectorClass = (window as any).BarcodeDetector;
+      const detector = BarcodeDetectorClass ? new BarcodeDetectorClass({ formats: ["qr_code"] }) : null;
       const scan = async () => {
         if (!cameraStream.current || !video.isConnected) {
           stopCamera();
           return;
         }
         try {
-          const hits = await detector.detect(video);
-          if (hits[0]?.rawValue) {
-            await acceptQr(String(hits[0].rawValue));
-            stopCamera();
-            return;
+          if (detector) {
+            const hits = await detector.detect(video);
+            if (hits[0]?.rawValue) {
+              await acceptQr(String(hits[0].rawValue));
+              stopCamera();
+              return;
+            }
           }
         } catch {
           // Un cuadro ilegible no interrumpe la lectura.
