@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HTML5Qrcode } from "@minuware/html5-qrcode";
 import {
   api,
   ApiError,
@@ -242,6 +243,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const cameraStream = useRef<MediaStream | null>(null);
   const cameraFrame = useRef<number | null>(null);
+  const html5QrcodeInstance = useRef<HTML5Qrcode | null>(null);
 
   const section = sections.find((item) => item.id === sectionId);
   const visibleStudents = useMemo(
@@ -718,6 +720,11 @@ export default function App() {
   }
 
   function stopCamera() {
+    if (html5QrcodeInstance.current) {
+      html5QrcodeInstance.current.stop().then(() => {
+        html5QrcodeInstance.current = null;
+      });
+    }
     if (cameraFrame.current !== null) {
       cancelAnimationFrame(cameraFrame.current);
       cameraFrame.current = null;
@@ -728,6 +735,11 @@ export default function App() {
   }
 
   function stopFamilyCamera() {
+    if (html5QrcodeInstance.current) {
+      html5QrcodeInstance.current.stop().then(() => {
+        html5QrcodeInstance.current = null;
+      });
+    }
     if (cameraFrame.current !== null) {
       cancelAnimationFrame(cameraFrame.current);
       cameraFrame.current = null;
@@ -749,45 +761,44 @@ export default function App() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      cameraStream.current = stream;
-      setFamilyCameraActive(true);
-      setFamilyCameraError("");
-      const video = document.getElementById(
-        "sigma-family-camera"
-      ) as HTMLVideoElement | null;
-      if (!video) {
-        stopFamilyCamera();
+      const elementId = "sigma-family-camera-reader";
+      const container = document.getElementById("sigma-family-camera-container");
+      if (!container) {
+        setFamilyCameraError("No se encontró el contenedor de la cámara.");
         return;
       }
-      video.srcObject = stream;
-      await video.play();
-      const BarcodeDetectorClass = (window as any).BarcodeDetector;
-      const detector = BarcodeDetectorClass ? new BarcodeDetectorClass({ formats: ["qr_code"] }) : null;
-      const scan = async () => {
-        if (!cameraStream.current || !video.isConnected) {
-          stopFamilyCamera();
-          return;
+      container.innerHTML = "";
+      const readerElement = document.createElement("div");
+      readerElement.id = elementId;
+      container.appendChild(readerElement);
+
+      const html5Qrcode = new HTML5Qrcode(elementId);
+      html5QrcodeInstance.current = html5Qrcode;
+
+      await html5Qrcode.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: 250,
+          aspectRatio: 1,
+        },
+        (decodedText) => {
+          setFamilyCameraActive(true);
+          setFamilyCameraError("");
+          setFamilyQrInput(decodedText);
+          html5Qrcode.stop().then(() => {
+            html5QrcodeInstance.current = null;
+            stopFamilyCamera();
+          });
+        },
+        (errorMessage) => {
+          // Ignorar errores de escaneo individual
         }
-        try {
-          if (detector) {
-            const hits = await detector.detect(video);
-            if (hits[0]?.rawValue) {
-              setFamilyQrInput(String(hits[0].rawValue));
-              stopFamilyCamera();
-              return;
-            }
-          }
-        } catch {
-          // Un cuadro ilegible no interrumpe la lectura.
-        }
-        cameraFrame.current = requestAnimationFrame(scan);
-      };
-      void scan();
-    } catch {
+      );
+
+      setFamilyCameraActive(true);
+      setFamilyCameraError("");
+    } catch (err) {
       stopFamilyCamera();
       setFamilyCameraError("No se pudo abrir la cámara. Usa el código o la lista.");
     }
@@ -838,43 +849,46 @@ export default function App() {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      cameraStream.current = stream;
-      setCameraActive(true);
-      setCameraError("");
-      const video = document.getElementById("sigma-camera") as HTMLVideoElement | null;
-      if (!video) {
-        stopCamera();
+      const elementId = "sigma-camera-reader";
+      const container = document.getElementById("sigma-camera-container");
+      if (!container) {
+        setCameraError("No se encontró el contenedor de la cámara.");
         return;
       }
-      video.srcObject = stream;
-      await video.play();
-      const BarcodeDetectorClass = (window as any).BarcodeDetector;
-      const detector = BarcodeDetectorClass ? new BarcodeDetectorClass({ formats: ["qr_code"] }) : null;
-      const scan = async () => {
-        if (!cameraStream.current || !video.isConnected) {
-          stopCamera();
-          return;
+      // Limpiar contenedor
+      container.innerHTML = "";
+      const readerElement = document.createElement("div");
+      readerElement.id = elementId;
+      container.appendChild(readerElement);
+
+      const html5Qrcode = new HTML5Qrcode(elementId);
+      html5QrcodeInstance.current = html5Qrcode;
+
+      await html5Qrcode.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: 250,
+          aspectRatio: 1,
+        },
+        (decodedText) => {
+          setCameraActive(true);
+          setCameraError("");
+          acceptQr(decodedText);
+          html5Qrcode.stop().then(() => {
+            html5QrcodeInstance.current = null;
+            stopCamera();
+          });
+        },
+        (errorMessage) => {
+          // Ignorar errores de escaneo individual
         }
-        try {
-          if (detector) {
-            const hits = await detector.detect(video);
-            if (hits[0]?.rawValue) {
-              await acceptQr(String(hits[0].rawValue));
-              stopCamera();
-              return;
-            }
-          }
-        } catch {
-          // Un cuadro ilegible no interrumpe la lectura.
-        }
-        cameraFrame.current = requestAnimationFrame(scan);
-      };
-      void scan();
-    } catch {
+      );
+
+      cameraStream.current = null;
+      setCameraActive(true);
+      setCameraError("");
+    } catch (err) {
       stopCamera();
       setCameraError("No se pudo abrir la cámara. Usa el código o la lista.");
     }
@@ -1271,11 +1285,9 @@ export default function App() {
                         <Icon name="scan-qr-code" size={34} />
                         <div className="fine">Enfoca el carné dentro del recuadro.</div>
                       </div>
-                      <video
-                        id="sigma-family-camera"
+                      <div
+                        id="sigma-family-camera-container"
                         className={`camera ${familyCameraActive ? "live" : ""}`}
-                        playsInline
-                        muted
                       />
                       {familyCameraError && <span className="error">{familyCameraError}</span>}
                       <div className="row">
@@ -1758,11 +1770,9 @@ export default function App() {
                           <Icon name="scan-qr-code" size={44} />
                           <div className="fine">Coloca el código QR del estudiante dentro del recuadro.</div>
                         </div>
-                        <video
-                          id="sigma-camera"
+                        <div
+                          id="sigma-camera-container"
                           className={`camera ${cameraActive ? "live" : ""}`}
-                          playsInline
-                          muted
                         />
                         {cameraError && <span className="error">{cameraError}</span>}
                         <div className="row">
