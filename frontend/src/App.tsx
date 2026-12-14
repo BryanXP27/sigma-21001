@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HTML5Qrcode from "html5-qrcode";
 import {
   api,
   ApiError,
@@ -771,21 +772,7 @@ export default function App() {
       readerElement.id = elementId;
       container.appendChild(readerElement);
 
-      let HTML5Qrcode: any;
-      try {
-        const module = await import("html5-qrcode");
-        HTML5Qrcode = module.default || module;
-      } catch (importErr) {
-        console.error("Error cargando html5-qrcode:", importErr);
-        setFamilyCameraError("Error cargando librería de escaneo QR.");
-        return;
-      }
-
-      if (!HTML5Qrcode || typeof HTML5Qrcode !== "function") {
-        setFamilyCameraError("Librería de escaneo QR no disponible.");
-        return;
-      }
-
+      // Usar librería html5-qrcode importada estáticamente
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
@@ -877,22 +864,7 @@ export default function App() {
       readerElement.style.height = "100%";
       container.appendChild(readerElement);
 
-      // Cargar librería html5-qrcode dinámicamente
-      let HTML5Qrcode: any;
-      try {
-        const module = await import("html5-qrcode");
-        HTML5Qrcode = module.default || module;
-      } catch (importErr) {
-        console.error("Error cargando html5-qrcode:", importErr);
-        setCameraError("Error cargando librería de escaneo QR.");
-        return;
-      }
-
-      if (!HTML5Qrcode || typeof HTML5Qrcode !== "function") {
-        setCameraError("Librería de escaneo QR no disponible.");
-        return;
-      }
-
+      // Usar librería html5-qrcode importada estáticamente
       const html5Qrcode = new HTML5Qrcode(elementId);
       html5QrcodeInstance.current = html5Qrcode;
 
